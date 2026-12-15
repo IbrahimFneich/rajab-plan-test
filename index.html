@@ -47,6 +47,25 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body style="margin:0;background:#11153A">
+  <!-- shown while the app's files arrive (about 12 MB on a first visit), gone with its first picture -->
+  <div id="wait" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#F4EFE3;font:16px system-ui,sans-serif">
+    <img src="icons/Icon-192.png" width="96" height="96" alt="" style="border-radius:22px">
+    <div>جارٍ تحميل التطبيق…</div>
+  </div>
+  <script>
+    if ('serviceWorker' in navigator) addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+    // The files this opening has loaded are named to the worker in charge, which keeps them (see sw.js). Said again
+    // when a new worker takes charge: on a first visit, and when this app replaces an older page at the same address.
+    let shown = false;
+    const hand = () => { const w = shown && navigator.serviceWorker && navigator.serviceWorker.controller; if (w) w.postMessage(performance.getEntriesByType('resource').map(x => x.name)); };
+    if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('controllerchange', hand);
+    addEventListener('flutter-first-frame', () => {
+      const wait = document.getElementById('wait');
+      if (wait) wait.remove();
+      shown = true;
+      setTimeout(hand, 4000); // a little after the first picture, so that keeping the files does not slow the app's first seconds
+    });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
@@ -55,6 +74,26 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script>
+    // The app comes in two builds. A browser that can run WebAssembly gets the lighter one. If that one fails to
+    // start, this phone is marked and the page opens again with the JavaScript build, which every browser runs.
+    // (flutter_bootstrap.js reads the mark.)
+    (function () {
+      try { if (localStorage.getItem('rajab-engine') === 'js') return; } catch (e) { /* storage closed: the lighter build is tried each time */ }
+      var settled = false;
+      function fall() {
+        if (settled) return;
+        settled = true;
+        try { localStorage.setItem('rajab-engine', 'js'); } catch (e) { return; }
+        location.reload();
+      }
+      addEventListener('flutter-first-frame', function () { settled = true; });
+      addEventListener('error', fall);
+      addEventListener('unhandledrejection', fall);
+    })();
+  </script>
+  <!-- the sound under «رحلة رجب», made live in the browser (lib/journey_sound_web.dart) -->
+  <script src="journey_sound.js" defer></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
